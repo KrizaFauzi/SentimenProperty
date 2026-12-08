@@ -18,6 +18,7 @@ import (
 	"github.com/KrizaFauzi/sentimen-property/backend/internal/db"
 	"github.com/KrizaFauzi/sentimen-property/backend/internal/httpapi"
 	"github.com/KrizaFauzi/sentimen-property/backend/internal/mlclient"
+	"github.com/KrizaFauzi/sentimen-property/backend/internal/queue"
 	"github.com/KrizaFauzi/sentimen-property/backend/internal/storage"
 )
 
@@ -78,6 +79,7 @@ func run() error {
 			"storage":  store.Ping,
 			"ml_api":   ml.Health,
 		},
+		Jobs: queue.New(rdb, cfg.JobStatusTTL),
 	})
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}

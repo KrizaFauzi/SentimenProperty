@@ -49,14 +49,14 @@ func TestHealth_AllOK(t *testing.T) {
 func TestHealth_OneFails(t *testing.T) {
 	h := NewRouter(Deps{Checks: map[string]HealthCheck{
 		"a": ok,
-		"b": func(context.Context) error { return errors.New("down") },
+		"b": func(context.Context) error { return errors.New("dial tcp 10.0.0.5:5432: refused") },
 	}})
 	rec := get(t, h, "/api/health")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("code = %d, want 503", rec.Code)
 	}
 	body := decode[healthBody](t, rec)
-	if body.Status != "degraded" || body.Checks["b"] != "down" || body.Checks["a"] != "ok" {
+	if body.Status != "degraded" || body.Checks["b"] != "unavailable" || body.Checks["a"] != "ok" {
 		t.Fatalf("body = %+v", body)
 	}
 }
@@ -73,8 +73,8 @@ func TestHealth_TimesOut(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("code = %d, want 503", rec.Code)
 	}
-	if body := decode[healthBody](t, rec); !strings.Contains(body.Checks["slow"], "deadline") {
-		t.Fatalf("checks.slow = %q, want deadline error", body.Checks["slow"])
+	if body := decode[healthBody](t, rec); body.Checks["slow"] != "unavailable" {
+		t.Fatalf("checks.slow = %q, want unavailable", body.Checks["slow"])
 	}
 }
 
@@ -99,5 +99,14 @@ func TestUnknownRoute(t *testing.T) {
 	}
 	if body := decode[errorBody](t, rec); body.Error.Code != "not_found" || body.Error.Message == "" {
 		t.Fatalf("body = %s", rec.Body.String())
+	}
+}
+
+func TestHealth_DoesNotLeakErrorDetail(t *testing.T) {
+	h := NewRouter(Deps{Checks: map[string]HealthCheck{
+		"db": func(context.Context) error { return errors.New("dial tcp 10.0.0.5:5432: refused") },
+	}})
+	if body := get(t, h, "/api/health").Body.String(); strings.Contains(body, "10.0.0.5") {
+		t.Fatalf("response leaks internal error detail: %s", body)
 	}
 }

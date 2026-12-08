@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"sync"
 	"time"
@@ -28,7 +29,9 @@ func healthHandler(checks map[string]HealthCheck) http.HandlerFunc {
 				defer cancel()
 				result := "ok"
 				if err := check(ctx); err != nil {
-					result = err.Error()
+					// Detail error hanya ke log: respons publik tidak boleh membocorkan host/IP internal.
+					slog.Warn("health check failed", "check", name, "err", err)
+					result = "unavailable"
 				}
 				mu.Lock()
 				defer mu.Unlock()
