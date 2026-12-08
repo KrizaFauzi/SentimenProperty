@@ -124,15 +124,22 @@ def run(
             for _, messages in resp or []:
                 for msg_id, fields in messages:
                     process_message(r, storage, settings, msg_id, fields)
-        except redis.ConnectionError:
-            log.exception("koneksi redis terputus, mencoba lagi")
+        except (redis.ConnectionError, redis.TimeoutError):
+            # Gangguan sementara: jangan biarkan worker mati, coba lagi.
+            log.exception("koneksi redis bermasalah, mencoba lagi")
             time.sleep(1)
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = get_settings()
-    r = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+    r = redis.Redis.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        # Lebih lama dari blok XREADGROUP agar koneksi macet terdeteksi, bukan menggantung.
+        socket_timeout=READ_BLOCK_MS / 1000 + 10,
+        health_check_interval=30,
+    )
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

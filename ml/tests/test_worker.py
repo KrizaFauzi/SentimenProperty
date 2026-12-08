@@ -4,6 +4,7 @@ import uuid
 
 import fakeredis
 import pytest
+import redis
 
 from ml import jobs, worker
 from ml.config import Settings
@@ -169,3 +170,26 @@ def test_payload_is_passed_to_handler(r, settings, monkeypatch):
     enqueue(r, payload=json.dumps({"k": "v"}))
     worker.process_message(r, FakeStorage(), settings, *read_one(r))
     assert seen == {"k": "v"}
+
+
+@pytest.mark.parametrize(
+    "exc", [redis.TimeoutError("read timeout"), redis.ConnectionError("reset")]
+)
+def test_run_survives_transient_redis_errors(r, settings, monkeypatch, exc):
+    job_id = enqueue(r)
+    real_xreadgroup = r.xreadgroup
+    calls = {"n": 0}
+
+    def flaky_xreadgroup(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise exc
+        return real_xreadgroup(*args, **kwargs)
+
+    monkeypatch.setattr(r, "xreadgroup", flaky_xreadgroup)
+    monkeypatch.setattr(worker.time, "sleep", lambda _: None)
+
+    stop = threading.Event()
+    worker.run(r, FakeStorage(on_put=stop.set), settings, consumer="w", stop=stop)
+
+    assert status(r, job_id)["status"] == "done"
