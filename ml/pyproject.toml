@@ -1,0 +1,40 @@
+[project]
+name = "ml"
+version = "0.1.0"
+description = "Layanan ML sentimen properti: API (FastAPI) dan worker antrean job"
+readme = "README.md"
+authors = [
+    { name = "KrizaFauzi", email = "Kriz4nafis@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "boto3>=1.44.20",
+    "fastapi>=0.165.2",
+    "pandas>=3.1.2",
+    "pydantic-settings>=2.16.4",
+    "redis>=8.2.0",
+    "scikit-learn>=1.9.1",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.24,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "fakeredis>=2.41.0",
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: butuh Redis asli (REDIS_URL)"]
