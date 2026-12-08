@@ -1,25 +1,11 @@
-<script lang="ts">
-	import HealthPanel from '#lib/components/HealthPanel.svelte';
-	import JobDemo from '#lib/components/JobDemo.svelte';
-	import MapDemo from '#lib/components/MapDemo.svelte';
-	import BarChartDemo from '#lib/components/BarChartDemo.svelte';
-	import WordCloudDemo from '#lib/components/WordCloudDemo.svelte';
-</script>
-
 <svelte:head>
-	<title>Sentimen Properti — uji integrasi</title>
+	<title>Sentimen Properti</title>
 </svelte:head>
 
-<!-- Halaman uji kerangka teknis. Ganti dengan halaman bisnis. -->
-<main class="mx-auto max-w-5xl space-y-4 bg-zinc-50 p-6 text-zinc-900">
-	<h1 class="text-2xl font-bold">Uji integrasi tech stack</h1>
-	<div class="grid gap-4 md:grid-cols-2">
-		<HealthPanel />
-		<JobDemo />
-	</div>
-	<MapDemo />
-	<div class="grid gap-4 md:grid-cols-2">
-		<BarChartDemo />
-		<WordCloudDemo />
-	</div>
+<!-- Placeholder: ganti dengan halaman bisnis (lihat mockup di UI/). -->
+<main class="mx-auto max-w-5xl p-6 text-zinc-900">
+	<h1 class="text-2xl font-bold">Sentimen Properti</h1>
+	<p class="mt-2 text-sm text-zinc-600">
+		Cek status layanan: <a class="text-red-700 underline" href="/health_info">/health_info</a>
+	</p>
 </main>

@@ -1,8 +1,8 @@
 # AGENTS.md — Sentimen Properti
 
 Analisis sentimen untuk perusahaan properti, dipetakan per daerah (kabupaten/kota).
-Status saat ini: **kerangka teknis saja**; halaman `/` adalah halaman uji integrasi
-yang akan diganti fitur bisnis. Mockup UI ada di `UI/`.
+Status saat ini: **kerangka teknis saja**. `/health_info` adalah halaman cek kesehatan &
+integrasi (status layanan, job ping, peta, grafik); `/` masih placeholder untuk fitur bisnis. Mockup UI ada di `UI/`.
 
 Desain & rencana: `docs/superpowers/specs/2026-12-08-tech-stack-init-design.md`,
 `docs/superpowers/plans/2026-12-08-tech-stack-init.md`.
