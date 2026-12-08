@@ -9,3 +9,9 @@ include:
     project_directory: .
   - path: docker/seaweedfs/compose.yaml
     project_directory: .
+  - path: docker/ml/compose.yaml
+    project_directory: .
+  - path: docker/backend/compose.yaml
+    project_directory: .
+  - path: docker/frontend/compose.yaml
+    project_directory: .

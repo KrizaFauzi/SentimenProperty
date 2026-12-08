@@ -1,0 +1,30 @@
+x-ml: &ml
+  build:
+    context: ./ml
+    dockerfile: ../docker/ml/Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    REDIS_URL: redis://redis:6379/0
+    S3_ENDPOINT: http://seaweedfs:8333
+  depends_on:
+    redis:
+      condition: service_healthy
+    seaweedfs:
+      condition: service_healthy
+
+services:
+  ml-api:
+    <<: *ml
+    ports:
+      - "127.0.0.1:${ML_API_HOST_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ml-worker:
+    <<: *ml
+    command: ["python", "-m", "ml.worker"]

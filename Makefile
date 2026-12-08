@@ -1,10 +1,16 @@
-.PHONY: dev-infra down dev-be dev-ml-api dev-ml-worker dev-fe
+# Semua target dijalankan dari root repo. Mode dev native butuh .env (cp .env.example .env).
+.PHONY: up down dev-infra dev-be dev-ml-api dev-ml-worker dev-fe lint test
 
-dev-infra:
-	docker compose up -d --wait postgres redis seaweedfs
+# Full stack (7 container, image production-like)
+up:
+	docker compose up -d --build --wait
 
 down:
 	docker compose down
+
+# Dev harian: infra di Docker, aplikasi native dengan hot reload
+dev-infra:
+	docker compose up -d --wait postgres redis seaweedfs
 
 dev-be:
 	cd backend && set -a && . ../.env && set +a && go tool air
@@ -17,3 +23,13 @@ dev-ml-worker:
 
 dev-fe:
 	cd frontend && bun run dev
+
+lint:
+	cd backend && test -z "$$(gofmt -l .)" && go vet ./...
+	cd ml && uv run ruff check . && uv run ruff format --check .
+	cd frontend && bun run check
+
+test:
+	cd backend && go test ./...
+	cd ml && uv run pytest -q
+	cd frontend && bun run test
