@@ -1,5 +1,5 @@
 # Semua target dijalankan dari root repo. Mode dev native butuh .env (cp .env.example .env).
-.PHONY: up down dev-infra dev-be dev-ml-api dev-ml-worker dev-fe lint test
+.PHONY: up down logs dev-infra dev-be dev-ml-api dev-ml-worker dev-fe lint test
 
 # Full stack (7 container, image production-like)
 up:
@@ -7,6 +7,10 @@ up:
 
 down:
 	docker compose down
+
+# Ikuti log container. Semua layanan: make logs; satu/lebih: make logs S="backend ml-worker"
+logs:
+	docker compose logs -f --tail=100 $(S)
 
 # Dev harian: infra di Docker, aplikasi native dengan hot reload
 dev-infra:

@@ -39,6 +39,7 @@ frontend/             # SvelteKit SPA (bun), Tailwind v4, Leaflet+Geoman, Chart.
 cp .env.example .env          # sekali saja
 make up                       # full stack: 7 container → http://localhost:3000
 make down
+make logs                     # ikuti log semua container; make logs S="backend ml-worker"
 ```
 
 Dev harian (infra di Docker, aplikasi native dengan hot reload), tiap baris di terminal sendiri:
