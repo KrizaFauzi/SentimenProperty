@@ -1,4 +1,4 @@
-.PHONY: dev-infra down dev-be dev-ml-api dev-ml-worker
+.PHONY: dev-infra down dev-be dev-ml-api dev-ml-worker dev-fe
 
 dev-infra:
 	docker compose up -d --wait postgres redis seaweedfs
@@ -14,3 +14,6 @@ dev-ml-api:
 
 dev-ml-worker:
 	cd ml && set -a && . ../.env && set +a && uv run python -m ml.worker
+
+dev-fe:
+	cd frontend && bun run dev
