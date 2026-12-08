@@ -2,7 +2,6 @@
 name = "ml"
 version = "0.1.0"
 description = "Layanan ML sentimen properti: API (FastAPI) dan worker antrean job"
-readme = "README.md"
 authors = [
     { name = "KrizaFauzi", email = "Kriz4nafis@gmail.com" }
 ]
@@ -24,7 +23,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "fakeredis>=2.41.0",
-    "httpx2>=2.18.1",
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
@@ -38,3 +37,5 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: butuh Redis asli (REDIS_URL)"]
+# Starlette menyarankan httpx2; tetap pakai httpx yang sudah mapan sampai httpx2 diverifikasi.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]

@@ -1,0 +1,171 @@
+import json
+import threading
+import uuid
+
+import fakeredis
+import pytest
+
+from ml import jobs, worker
+from ml.config import Settings
+
+
+class FakeStorage:
+    def __init__(self, on_put=None):
+        self.puts: list[tuple[str, str, bytes]] = []
+        self.on_put = on_put
+
+    def put_object(self, bucket: str, key: str, body: bytes) -> None:
+        self.puts.append((bucket, key, body))
+        if self.on_put:
+            self.on_put()
+
+
+@pytest.fixture
+def r():
+    return fakeredis.FakeRedis(decode_responses=True)
+
+
+@pytest.fixture
+def settings():
+    return Settings(
+        redis_url="redis://unused",
+        s3_endpoint="http://unused",
+        s3_access_key="a",
+        s3_secret_key="b",
+        job_max_attempts=3,
+    )
+
+
+def enqueue(r, job_type: str | None = "ping", payload: str = "{}") -> str:
+    """Meniru queue.Enqueue di backend Go."""
+    job_id = str(uuid.uuid4())
+    r.hset(
+        f"ml:job:{job_id}",
+        mapping={
+            "type": job_type or "",
+            "status": "queued",
+            "progress": 0,
+            "message": "",
+            "attempts": 0,
+            "created_at": "2026-12-08T00:00:00Z",
+            "updated_at": "2026-12-08T00:00:00Z",
+        },
+    )
+    fields = {"id": job_id, "payload": payload}
+    if job_type is not None:
+        fields["type"] = job_type
+    worker.ensure_group(r)
+    r.xadd(worker.STREAM, fields)
+    return job_id
+
+
+def read_one(r, consumer: str = "c1") -> tuple[str, dict[str, str]]:
+    [[_, [(msg_id, fields)]]] = r.xreadgroup(worker.GROUP, consumer, {worker.STREAM: ">"}, count=1)
+    return msg_id, fields
+
+
+def status(r, job_id: str) -> dict[str, str]:
+    return r.hgetall(f"ml:job:{job_id}")
+
+
+def pending_count(r) -> int:
+    return r.xpending(worker.STREAM, worker.GROUP)["pending"]
+
+
+def test_ping_job_done(r, settings):
+    job_id = enqueue(r)
+    storage = FakeStorage()
+
+    worker.process_message(r, storage, settings, *read_one(r))
+
+    st = status(r, job_id)
+    assert st["status"] == "done"
+    assert st["progress"] == "100"
+    assert st["attempts"] == "1"
+    assert storage.puts == [("models", f"ping/{job_id}.txt", b"pong")]
+    assert pending_count(r) == 0
+    assert r.ttl(f"ml:job:{job_id}") > 0
+
+
+def test_unknown_type_failed(r, settings):
+    job_id = enqueue(r, job_type="nope")
+    worker.process_message(r, FakeStorage(), settings, *read_one(r))
+    st = status(r, job_id)
+    assert st["status"] == "failed"
+    assert "nope" in st["message"]
+    assert pending_count(r) == 0
+
+
+def test_invalid_payload_failed(r, settings):
+    job_id = enqueue(r, payload="{not json")
+    worker.process_message(r, FakeStorage(), settings, *read_one(r))
+    st = status(r, job_id)
+    assert st["status"] == "failed"
+    assert st["message"] == "invalid payload"
+    assert pending_count(r) == 0
+
+
+def test_missing_type_failed(r, settings):
+    job_id = enqueue(r, job_type=None)
+    worker.process_message(r, FakeStorage(), settings, *read_one(r))
+    assert status(r, job_id)["status"] == "failed"
+    assert pending_count(r) == 0
+
+
+def test_missing_id_acked(r, settings):
+    worker.ensure_group(r)
+    r.xadd(worker.STREAM, {"type": "ping", "payload": "{}"})
+    worker.process_message(r, FakeStorage(), settings, *read_one(r))
+    assert pending_count(r) == 0
+
+
+def test_max_attempts_failed(r, settings):
+    job_id = enqueue(r)
+    r.hset(f"ml:job:{job_id}", "attempts", 3)
+    storage = FakeStorage()
+
+    worker.process_message(r, storage, settings, *read_one(r))
+
+    st = status(r, job_id)
+    assert st["status"] == "failed"
+    assert st["message"] == "max attempts exceeded"
+    assert storage.puts == []
+    assert pending_count(r) == 0
+
+
+def test_handler_exception_failed(r, settings, monkeypatch):
+    def boom(ctx, payload):
+        raise RuntimeError("boom")
+
+    monkeypatch.setitem(jobs.HANDLERS, "ping", boom)
+    job_id = enqueue(r)
+
+    worker.process_message(r, FakeStorage(), settings, *read_one(r))
+
+    st = status(r, job_id)
+    assert st["status"] == "failed"
+    assert st["message"] == "boom"
+    assert pending_count(r) == 0
+
+
+def test_stale_pending_reclaimed(r, settings):
+    settings.job_claim_idle_seconds = 0
+    job_id = enqueue(r)
+    read_one(r, consumer="dead")  # diambil worker yang lalu mati, tidak pernah di-ack
+    assert pending_count(r) == 1
+
+    stop = threading.Event()
+    worker.run(r, FakeStorage(on_put=stop.set), settings, consumer="alive", stop=stop)
+
+    st = status(r, job_id)
+    assert st["status"] == "done"
+    assert st["attempts"] == "1"
+    assert pending_count(r) == 0
+
+
+def test_payload_is_passed_to_handler(r, settings, monkeypatch):
+    seen = {}
+    monkeypatch.setitem(jobs.HANDLERS, "ping", lambda ctx, payload: seen.update(payload))
+    enqueue(r, payload=json.dumps({"k": "v"}))
+    worker.process_message(r, FakeStorage(), settings, *read_one(r))
+    assert seen == {"k": "v"}
