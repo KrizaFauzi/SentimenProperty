@@ -86,7 +86,11 @@ Layanan Compose: `frontend`, `backend`, `ml-api`, `ml-worker`, `postgres`,
   backend, ml-api, ml-worker, dan frontend dijalankan **native di host**
   dengan hot reload (`air`, `uvicorn --reload`, `bun dev`).
 
-Satu `docker-compose.yml` saja (tanpa override/profiles). Semua port di
+**Docker dipecah per image** *(keputusan user)*: setiap image punya folder
+sendiri di `docker/<image>/` berisi `compose.yaml`-nya (plus Dockerfile dan
+file pendukung bila image dibangun sendiri). `docker-compose.yaml` di root
+hanya berisi `include:` ke semua file itu, sehingga seluruh stack tetap
+jalan dengan satu `docker compose up`. Tanpa override/profiles. Semua port di
 tabel bawah di-publish ke `127.0.0.1` agar mode dev native bisa menjangkau
 infra. `.env.example` memakai hostname `localhost` (untuk mode native);
 di compose, hostname antarlayanan (`postgres`, `redis`, `seaweedfs`,
@@ -96,7 +100,14 @@ di compose, hostname antarlayanan (`postgres`, `redis`, `seaweedfs`,
 
 ```
 /
-├── docker-compose.yml
+├── docker-compose.yaml   # hanya include: docker/*/compose.yaml
+├── docker/
+│   ├── postgres/compose.yaml
+│   ├── redis/compose.yaml
+│   ├── seaweedfs/{compose.yaml, entrypoint.sh}
+│   ├── backend/{compose.yaml, Dockerfile}
+│   ├── ml/{compose.yaml, Dockerfile}          # ml-api + ml-worker, satu image
+│   └── frontend/{compose.yaml, Dockerfile, nginx.conf}
 ├── .env.example          # semua variabel, nilai dev default
 ├── .gitignore
 ├── Makefile              # target: up, down, dev-infra, dev-fe, dev-be, dev-ml-api, dev-ml-worker, lint, test

@@ -21,6 +21,7 @@
 - Field status: `type`, `status` (`queued|running|done|failed`), `progress` (0–100), `message`, `attempts`, `created_at`, `updated_at` (RFC3339 UTC).
 - `JOB_CLAIM_IDLE` default 300 detik, `JOB_MAX_ATTEMPTS` default 3.
 - Bucket: `datasets`, `models`.
+- Docker dipecah per image: `docker/<image>/compose.yaml` (+ Dockerfile/file pendukung). Root `docker-compose.yaml` hanya berisi `include:`. Path relatif di file include di-resolve dari folder file itu, jadi `env_file: ../../.env` dan `build.context: ../../<app>` dengan `dockerfile: ../docker/<app>/Dockerfile`. Volume bernama dideklarasikan di file compose image pemiliknya.
 - Port host (semua di-bind ke `127.0.0.1`): frontend dev 5173, frontend nginx 3000, backend 8080, ml-api 8000, postgres 5432, redis 6379, seaweedfs S3 8333.
 - `.env.example` memakai hostname `localhost`; compose menimpa hostname via `environment:`.
 - Commit diakhiri baris `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -55,20 +56,23 @@
 ### Task 1: Infra dasar (compose infra, env, gitignore, Makefile)
 
 **Files:**
-- Create: `.gitignore`, `.env.example`, `docker-compose.yml`, `infra/seaweedfs/entrypoint.sh`, `Makefile`
+- Create: `.gitignore`, `.env.example`, `docker-compose.yaml`, `docker/postgres/compose.yaml`, `docker/redis/compose.yaml`, `docker/seaweedfs/compose.yaml`, `docker/seaweedfs/entrypoint.sh`, `Makefile`
 
 **Interfaces:**
 - Produces: layanan compose `postgres`, `redis`, `seaweedfs` dengan healthcheck; target `make dev-infra`, `make down`.
 
 - [ ] **Step 1: Tulis `.gitignore`** — `.env`, `node_modules/`, `frontend/build/`, `frontend/.svelte-kit/`, `backend/tmp/`, `ml/.venv/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`. Jangan abaikan `.env.example`.
 - [ ] **Step 2: Tulis `.env.example`** dengan semua variabel di tabel Global Constraints.
-- [ ] **Step 3: Tulis `docker-compose.yml`** untuk tiga layanan infra:
+- [ ] **Step 3: Tulis compose per image** — satu file per layanan di `docker/<image>/compose.yaml`, dan root `docker-compose.yaml` berisi `include:` ketiganya:
   - `postgres`: `postgis/postgis:17-3.5`, env `POSTGRES_*`, volume `pgdata`, port `127.0.0.1:5432:5432`, healthcheck `pg_isready -U $$POSTGRES_USER`.
   - `redis`: `redis:8-alpine`, `command: redis-server --appendonly yes`, volume `redisdata`, port 6379, healthcheck `redis-cli ping`.
-  - `seaweedfs`: `chrislusf/seaweedfs`, entrypoint `infra/seaweedfs/entrypoint.sh` (di-mount read-only) yang menulis `/etc/seaweedfs/s3.json` dari `S3_ACCESS_KEY`/`S3_SECRET_KEY` (satu identity, actions `Admin, Read, Write, List, Tagging`) lalu `exec weed server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json`. Volume `seaweeddata`, port 8333, healthcheck `wget -qO- http://localhost:9333/cluster/status`.
-  - Semua layanan memakai `env_file: .env`.
+  - `seaweedfs`: `chrislusf/seaweedfs`, entrypoint `docker/seaweedfs/entrypoint.sh` (di-mount read-only) yang menulis `/etc/seaweedfs/s3.json` dari `S3_ACCESS_KEY`/`S3_SECRET_KEY` (satu identity, actions `Admin, Read, Write, List, Tagging`) lalu `exec weed server -dir=/data -s3 -s3.config=/etc/seaweedfs/s3.json`. Volume `seaweeddata`, port 8333, healthcheck `wget -qO- http://localhost:9333/cluster/status`.
+  - Semua layanan memakai `env_file: ../../.env`.
 - [ ] **Step 4: Tulis `Makefile`** dengan target `dev-infra` (`docker compose up -d postgres redis seaweedfs`) dan `down` (`docker compose down`). Target lain ditambahkan di task berikutnya.
 - [ ] **Step 5: Verifikasi**
+
+Run: `docker compose config --services`
+Expected: `postgres`, `redis`, `seaweedfs` (include ter-resolve dari root).
 
 Run: `cp .env.example .env && make dev-infra && docker compose ps`
 Expected: ketiga layanan `healthy` (tunggu ≤60 detik).
@@ -262,16 +266,16 @@ Setiap update menulis `updated_at` dan memperbarui TTL. Jika `id` tidak ada di f
 ### Task 7: Dockerfile, full-stack compose, lint/test, AGENTS.md
 
 **Files:**
-- Create: `backend/Dockerfile`, `backend/.dockerignore`, `ml/Dockerfile`, `ml/.dockerignore`, `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`
-- Modify: `docker-compose.yml`, `Makefile`, `AGENTS.md`
+- Create: `docker/backend/{compose.yaml,Dockerfile}`, `docker/ml/{compose.yaml,Dockerfile}`, `docker/frontend/{compose.yaml,Dockerfile,nginx.conf}`, `backend/.dockerignore`, `ml/.dockerignore`, `frontend/.dockerignore` (dockerignore harus di root build context)
+- Modify: `docker-compose.yaml` (tambah 3 include), `Makefile`, `AGENTS.md`
 
 **Interfaces:**
 - Consumes: semua task sebelumnya; `api healthcheck` subcommand (Task 2).
 
-- [ ] **Step 1: `backend/Dockerfile`** — `golang:1.27-alpine` build `CGO_ENABLED=0 go build -o /api ./cmd/api` → `gcr.io/distroless/static-debian12:nonroot`; `ENTRYPOINT ["/api"]`.
-- [ ] **Step 2: `ml/Dockerfile`** — base `ghcr.io/astral-sh/uv:python3.13-bookworm-slim`; `uv sync --locked --no-dev` (layer dependensi dulu, lalu source); `ENV PATH=/app/.venv/bin:$PATH`; default `CMD ["uvicorn","ml.api:app","--host","0.0.0.0","--port","8000"]`.
-- [ ] **Step 3: `frontend/Dockerfile` + `nginx.conf`** — `oven/bun:1` → `bun install --frozen-lockfile && bun run build` → `nginx:alpine` menyalin `build/`; nginx `listen 80`, `try_files $uri $uri/ /index.html`, `location /api/ { proxy_pass http://backend:8080; }`.
-- [ ] **Step 4: Compose** — tambah:
+- [ ] **Step 1: `docker/backend/Dockerfile`** — `golang:1.27-alpine` build `CGO_ENABLED=0 go build -o /api ./cmd/api` → `gcr.io/distroless/static-debian12:nonroot`; `ENTRYPOINT ["/api"]`.
+- [ ] **Step 2: `docker/ml/Dockerfile`** — base `ghcr.io/astral-sh/uv:python3.13-bookworm-slim`; `uv sync --locked --no-dev` (layer dependensi dulu, lalu source); `ENV PATH=/app/.venv/bin:$PATH`; default `CMD ["uvicorn","ml.api:app","--host","0.0.0.0","--port","8000"]`.
+- [ ] **Step 3: `docker/frontend/Dockerfile` + `docker/frontend/nginx.conf`** (nginx.conf di-`COPY` lewat `additional_contexts` bernama `docker` → `.`, karena berada di luar context `frontend/`) — `oven/bun:1` → `bun install --frozen-lockfile && bun run build` → `nginx:alpine` menyalin `build/`; nginx `listen 80`, `try_files $uri $uri/ /index.html`, `location /api/ { proxy_pass http://backend:8080; }`.
+- [ ] **Step 4: Compose** — `docker/backend/compose.yaml`, `docker/ml/compose.yaml` (dua layanan, satu image), `docker/frontend/compose.yaml`, lalu tambahkan ketiganya ke `include:` root:
   - `ml-api` (build `./ml`, port `127.0.0.1:8000:8000`, healthcheck `python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"`, depends_on redis+seaweedfs healthy).
   - `ml-worker` (image sama, `command: ["python","-m","ml.worker"]`, depends_on redis+seaweedfs healthy).
   - `backend` (port `127.0.0.1:8080:8080`, healthcheck `["CMD","/api","healthcheck"]`, depends_on postgres, redis, seaweedfs, ml-api healthy).
