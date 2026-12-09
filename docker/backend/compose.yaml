@@ -1,13 +1,14 @@
 services:
   backend:
     restart: unless-stopped
-    build:
+    build: &backend-build
       context: ./backend
       dockerfile: ../docker/backend/Dockerfile
-    env_file:
+      target: runtime
+    env_file: &backend-env-file
       - path: .env
         required: false
-    environment:
+    environment: &backend-env
       DATABASE_URL: postgres://${POSTGRES_USER:-sentimen}:${POSTGRES_PASSWORD:-sentimen}@postgres:5432/${POSTGRES_DB:-sentimen}?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       S3_ENDPOINT: http://seaweedfs:8333
@@ -32,3 +33,19 @@ services:
         condition: service_healthy
       ml-api:
         condition: service_healthy
+
+  # Lint & test (make lint / make test). Source di-mount read-only.
+  backend-tools:
+    profiles: [tools]
+    build:
+      <<: *backend-build
+      target: dev
+    env_file: *backend-env-file
+    environment: *backend-env
+    working_dir: /src
+    volumes:
+      - ./backend:/src:ro
+      - gocache:/root/.cache/go-build
+
+volumes:
+  gocache:

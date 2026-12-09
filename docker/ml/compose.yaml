@@ -3,10 +3,11 @@ x-ml: &ml
   build:
     context: ./ml
     dockerfile: ../docker/ml/Dockerfile
+    target: runtime
   env_file:
     - path: .env
       required: false
-  environment:
+  environment: &ml-env
     REDIS_URL: redis://redis:6379/0
     S3_ENDPOINT: http://seaweedfs:8333
     # Default sama dengan seaweedfs, agar `docker compose up` jalan tanpa .env.
@@ -18,12 +19,23 @@ x-ml: &ml
     seaweedfs:
       condition: service_healthy
 
+# Image dev: dependensi dev + source di-mount read-only (hot reload, lint, test).
+x-ml-dev: &ml-dev
+  <<: *ml
+  build:
+    context: ./ml
+    dockerfile: ../docker/ml/Dockerfile
+    target: dev
+  volumes:
+    - ./ml/src:/app/src:ro
+    - ./ml/tests:/app/tests:ro
+
 services:
   ml-api:
     <<: *ml
     ports:
       - "127.0.0.1:${ML_API_HOST_PORT:-8000}:8000"
-    healthcheck:
+    healthcheck: &ml-api-health
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 5s
       timeout: 3s
@@ -32,3 +44,26 @@ services:
   ml-worker:
     <<: *ml
     command: ["python", "-m", "ml.worker"]
+
+  # make dev-ml-api: uvicorn --reload. Port sama dengan ml-api → jangan jalan bersamaan.
+  ml-api-dev:
+    <<: *ml-dev
+    profiles: [dev]
+    restart: "no"
+    ports:
+      - "127.0.0.1:${ML_API_HOST_PORT:-8000}:8000"
+    healthcheck: *ml-api-health
+
+  # make dev-ml-worker. Tidak ada hot reload: restart (Ctrl-C, jalankan lagi) setelah ubah kode.
+  ml-worker-dev:
+    <<: *ml-dev
+    profiles: [dev]
+    restart: "no"
+    command: ["python", "-m", "ml.worker"]
+
+  # make lint / make test.
+  ml-tools:
+    <<: *ml-dev
+    profiles: [tools]
+    restart: "no"
+    depends_on: {}

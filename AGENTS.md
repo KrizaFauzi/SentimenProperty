@@ -1,102 +1,67 @@
 # AGENTS.md — Sentimen Properti
 
-Analisis sentimen untuk perusahaan properti, dipetakan per daerah (kabupaten/kota).
-Status saat ini: **kerangka teknis saja**. `/health_info` adalah halaman cek kesehatan &
-integrasi (status layanan, job ping, peta, grafik); `/` masih placeholder untuk fitur bisnis. Mockup UI ada di `UI/`.
+Analisis sentimen properti per daerah (kabupaten/kota). Detail arsitektur, kontrak
+API/antrean, port, dan cara menjalankan ada di **[`architecture.md`](architecture.md)**:
+baca itu dulu, jangan salin isinya ke sini. File ini hanya ringkasan kerja dan state terkini.
 
-Desain & rencana: `docs/superpowers/specs/2026-12-08-tech-stack-init-design.md`,
-`docs/superpowers/plans/2026-12-08-tech-stack-init.md`.
+## Ringkas
 
-## Arsitektur
+- Go (`backend/`) satu-satunya pintu masuk dari browser; ML di Python (`ml/`), antrean Redis.
+- Jalankan: `make up` (full stack → :3000) atau `make dev-infra` + `make dev-fe` / `make dev-be` /
+  `make dev-ml-api` / `make dev-ml-worker` (dev → :5173). Cek: `make lint`, `make test`.
+- Python tidak dijalankan di host; selalu lewat container (lihat `architecture.md` §7).
+- Frontend: `cd frontend && bun run check && bun run test && bun run build`.
 
-```
-Browser ─► frontend (SPA statis, nginx) ─/api─► backend (Go)
-                                                 ├─► postgres (PostGIS)
-                                                 ├─► seaweedfs (S3)  ◄── ml-worker / ml-api
-                                                 ├─► redis (Streams + status job) ◄── ml-worker
-                                                 └─HTTP─► ml-api (FastAPI, internal)
-```
+## State frontend (2026-12-09)
 
-- Go adalah **satu-satunya** pintu masuk dari browser. Browser tidak boleh
-  mengakses Python, Redis, PostgreSQL, atau SeaweedFS langsung.
-- Permintaan cepat ke ML: HTTP Go → `ml-api`. Pekerjaan berat (training):
-  antrean Redis Streams → `ml-worker`.
-- File (dataset CSV, model) di SeaweedFS lewat API S3; bucket `datasets`, `models`.
-
-## Struktur
-
-```
-docker-compose.yaml   # hanya include: docker/*/compose.yaml
-docker/<image>/       # compose.yaml (+ Dockerfile, file pendukung) per image
-backend/              # Go: cmd/api, internal/{config,db,storage,queue,mlclient,httpapi}
-ml/                   # Python (uv): src/ml/{api,worker,jobs,storage,config}.py
-frontend/             # SvelteKit SPA (bun), Tailwind v4, Leaflet+Geoman, Chart.js+wordcloud
-```
-
-## Menjalankan
-
-```bash
-cp .env.example .env          # sekali saja
-make up                       # full stack: 7 container → http://localhost:3000
-make down
-make logs                     # ikuti log semua container; make logs S="backend ml-worker"
-```
-
-Dev harian (infra di Docker, aplikasi native dengan hot reload), tiap baris di terminal sendiri:
-
-```bash
-make dev-infra                # postgres, redis, seaweedfs
-make dev-be                   # Go + air          → :8080
-make dev-ml-api               # FastAPI --reload  → :8000
-make dev-ml-worker            # worker antrean
-make dev-fe                   # Vite              → :5173 (proxy /api → :8080)
-```
-
-Cek: `make lint`, `make test`. Integration test storage (butuh `make dev-infra`):
-`cd backend && set -a && . ../.env && set +a && go test -tags integration ./internal/storage/`.
-
-## Port host (semua bind 127.0.0.1, bisa diubah lewat `*_HOST_PORT` di `.env`)
-
-| Layanan | Port |
+| Rute | Isi |
 |---|---|
-| frontend (nginx) | 3000 |
-| frontend (vite dev) | 5173 |
-| backend | 8080 |
-| ml-api | 8000 |
-| postgres | 5432 |
-| redis | 6379 |
-| seaweedfs S3 | 8333 |
+| `/` | Landing page, **data contoh** (tidak memanggil backend). Kode: `src/lib/features/landing/` |
+| `/health_info` | Cek integrasi: status layanan, job `ping`, demo peta/grafik (`src/lib/components/`) |
 
-Jika `S3_HOST_PORT` diubah, sesuaikan juga `S3_ENDPOINT` untuk mode native.
+Struktur `frontend/src/lib/`:
 
-## Konvensi
+- `ui/` komponen dasar (Icon, Logo, PillButton, SentimentChip, ThemeToggle).
+- `features/<fitur>/` komponen per fitur; dashboard nanti di `features/dashboard/`.
+- `map/leaflet.ts` pemuat Leaflet + Geoman bersama dan tipe `MapRegion`.
+- `api.ts`, `sentiment.ts`, `theme.ts`, `links.ts`: logika murni, ada unit test.
+- `assets/` gambar yang di-import (favicon, logo, foto hero).
 
-- **Error API**: `{"error": {"code": "snake_case", "message": "..."}}` dengan status
-  HTTP yang sesuai; respons sukses JSON tanpa envelope.
-- **Health** (`GET /api/health`): check gagal dilaporkan sebagai `"unavailable"`;
-  detail error hanya di log (jangan bocorkan host/IP internal).
-- **Migrasi**: goose, SQL, bernomor urut di `backend/internal/db/migrations/`
-  (`00001_enable_postgis.sql`, …); jalan otomatis saat backend start.
-- **Package Go** baru di bawah `backend/internal/`, satu package per tanggung jawab.
-- **Jenis job**: string `snake_case` (`ping`, nanti mis. `train_model`). Handler
-  Python didaftarkan di `ml/src/ml/jobs.py` → `HANDLERS`.
-- **Import frontend**: alias `#lib/...` dengan ekstensi `.js` untuk modul TS
-  (mis. `#lib/api.js`).
+## Konvensi frontend
 
-### Kontrak antrean (Go ↔ Python) — ubah di kedua sisi sekaligus
+- Import pakai alias `#lib/...` dengan ekstensi `.js` untuk modul TS.
+- Warna hanya lewat token `--sp-*` / kelas Tailwind di `src/routes/layout.css`, bukan hex.
+  Tema gelap = `<html data-theme="dark">`.
+- **Gambar:** taruh di `src/lib/assets/` dan import, atau pakai `<enhanced:img>`
+  (`@sveltejs/enhanced-img`: AVIF/WebP, srcset, width/height, nama ber-hash → cache 1 tahun
+  di nginx). `static/` hanya untuk file yang butuh URL tetap (`robots.txt`, nanti og-image/manifest).
+- **Peta:** muat Leaflet lewat `loadLeaflet()` (Geoman butuh `L` global, jadi urutannya penting).
+  Daerah diwarnai lewat kelas CSS `sp-pos|neu|neg|nodata`, bukan opsi warna Leaflet, agar ikut tema.
+  Zoom selalu bulat (zoom pecahan memunculkan garis antar-tile).
+- Aturan sentimen (skor, ambang ±0,1, minimal 30 teks) hanya di `sentiment.ts`.
 
-- Stream `ml:jobs`, consumer group `ml-workers`.
-- Field pesan: `id` (UUID), `type`, `payload` (string JSON).
-- Status di hash `ml:job:{id}`: `type`, `status` (`queued|running|done|failed`),
-  `progress` (0–100), `message`, `attempts`, `created_at`, `updated_at` (RFC3339 UTC).
-  TTL `JOB_STATUS_TTL_SECONDS` (default 7 hari).
-- Go menulis status `queued` **sebelum** `XADD`. Worker `XACK` setelah `done`/`failed`.
-- Worker mengklaim ulang pesan pending > `JOB_CLAIM_IDLE_SECONDS` (default 300);
-  lebih dari `JOB_MAX_ATTEMPTS` (default 3) → `failed`.
-- Implementasi: `backend/internal/queue/queue.go`, `ml/src/ml/worker.py`.
+## Perubahan 2026-12-09 (belum di-commit)
 
-## Belum ada (sengaja)
+1. **Gambar keluar dari `static/`.** `logo.png` dan `hero-house.webp` pindah ke `src/lib/assets/`;
+   hero memakai `<enhanced:img>`, logo di-import lalu dipasang sebagai CSS mask.
+   Plugin `enhancedImages()` didaftarkan di `vite.config.ts` sebelum `sveltekit()`.
+2. **Peta landing: SVG ilustratif → Leaflet + Geoman** (`features/landing/RegionMap.svelte`),
+   dipakai di carousel `RegionPreview` (fokus + `flyToBounds` ke daerah terpilih) dan kartu
+   "Peta Daerah" di `FeatureTools` (8 daerah se-Jawa). Scroll-zoom dan keyboard peta dimatikan
+   supaya halaman tetap bisa di-scroll dan panah tetap milik carousel.
+3. **Batas wilayah asli** di `features/landing/boundaries.json` (8 kab/kota, 27 KB): BPS 2020 via
+   geoBoundaries, lisensi CC BY 3.0 IGO, atribusi wajib tampil di peta. Diekstrak dari
+   `gbOpen/IDN/ADM2` versi simplified. Jangan pakai GADM (lisensi non-komersial).
+   `sample-data.ts` merujuk batas lewat `id` daerah.
 
-Autentikasi, rate limiting, tabel domain, halaman sesuai mockup, CI/CD, deploy
-production. **Tambahkan auth + rate limiting sebelum mengekspos job sungguhan**
-(saat ini siapa pun yang menjangkau backend bisa mengirim job `ping`).
+## Catatan & pekerjaan terbuka
+
+- **Hasil gambar Geoman tidak disimpan**; hilang saat refresh.
+- **Tile dari `tile.openstreetmap.org`** hanya untuk dev. Kebijakannya melarang trafik produksi
+  berat: ganti penyedia (MapTiler/Stadia/self-host) sebelum rilis.
+- Di tema gelap, tile dibalik warnanya lewat CSS filter; kontrol Leaflet/Geoman dan atribusi
+  masih putih.
+- Di kartu "Peta Daerah", wilayah tampil kecil karena seluruh Jawa dimuat. Ini diterima apa adanya.
+- `docs/superpowers/plans/2026-12-09-landing-page.md` masih menyebut peta SVG dan `static/img/`.
+- Logo masih PNG; ganti ke SVG (`src/lib/assets/logo.svg`) jika tersedia.
+- Belum ada: auth, rate limiting, tabel domain, dashboard, CI/CD (lihat `architecture.md` §8–9).

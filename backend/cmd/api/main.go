@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -104,8 +105,18 @@ func run() error {
 }
 
 // healthcheck dipakai HEALTHCHECK container (image distroless tidak punya shell/curl).
+// Alamatnya mengikuti BACKEND_ADDR agar tetap benar jika port server diubah.
 func healthcheck() int {
-	resp, err := (&http.Client{Timeout: 3 * time.Second}).Get("http://127.0.0.1:8080/api/livez")
+	addr := os.Getenv("BACKEND_ADDR")
+	if addr == "" {
+		addr = config.DefaultAddr
+	}
+	url, err := livezURL(addr)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "healthcheck:", err)
+		return 1
+	}
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Get(url)
 	if err != nil {
 		return 1
 	}
@@ -114,4 +125,17 @@ func healthcheck() int {
 		return 1
 	}
 	return 0
+}
+
+// livezURL mengubah alamat listen (mis. ":8080", "0.0.0.0:8080") menjadi URL
+// /api/livez yang bisa dipanggil dari dalam container yang sama.
+func livezURL(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("BACKEND_ADDR tidak valid %q: %w", addr, err)
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port) + "/api/livez", nil
 }

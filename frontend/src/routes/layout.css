@@ -1,1 +1,123 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+/* Tema gelap aktif lewat <html data-theme="dark"> (lihat src/lib/theme.ts). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Token desain — satu-satunya sumber warna. Sumber: UI/Sistem Desain.png.
+ * Komponen hanya memakai kelas token (bg-surface, text-ink, …), jangan hex.
+ */
+:root {
+	--sp-brand: #c1121f;
+	--sp-brand-hover: #9c0d18;
+	--sp-brand-ink: #9c0d18;
+	--sp-brand-tint: #fcebec;
+
+	/* Netral landing page & footer */
+	--sp-bg: #ebe9ec;
+	--sp-surface: #ffffff;
+	--sp-ink: #161314;
+	--sp-ink-muted: #4f484a;
+	--sp-line: #dcd7d9;
+
+	/* Sentimen: selalu disertai simbol atau kata */
+	--sp-pos: #4fae7d;
+	--sp-pos-tint: #e3f3ea;
+	--sp-neu: #ffffff;
+	--sp-neg: #7c2008;
+	--sp-neg-tint: #f8e6e1;
+	--sp-nodata: #d3cdce;
+
+	--sp-shadow-soft: 0 10px 24px -14px rgb(22 19 20 / 0.28);
+	--sp-neumorph: 0 6px 14px -6px rgb(22 19 20 / 0.22), 0 -2px 6px rgb(255 255 255 / 0.7);
+	--sp-neumorph-brand: 0 8px 18px -6px rgb(193 18 31 / 0.45),
+		inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+[data-theme='dark'] {
+	--sp-brand: #c81e2c;
+	--sp-brand-hover: #a91825;
+	--sp-brand-ink: #ff9ca1;
+	--sp-brand-tint: #3a191d;
+
+	--sp-bg: #1b181a;
+	--sp-surface: #242023;
+	--sp-ink: #f6f2f3;
+	--sp-ink-muted: #c3babd;
+	--sp-line: #3a3336;
+
+	--sp-pos: #8bdcb0;
+	--sp-pos-tint: #1f3329;
+	--sp-neu: #f4efef;
+	--sp-neg: #d4603a;
+	--sp-neg-tint: #3a2119;
+	--sp-nodata: #494143;
+
+	--sp-shadow-soft: 0 10px 24px -14px rgb(0 0 0 / 0.7);
+	--sp-neumorph: 0 6px 14px -6px rgb(0 0 0 / 0.7), 0 -1px 0 rgb(255 255 255 / 0.06);
+	--sp-neumorph-brand: 0 8px 18px -6px rgb(200 30 44 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+@theme inline {
+	--font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+	--color-brand: var(--sp-brand);
+	--color-brand-hover: var(--sp-brand-hover);
+	--color-brand-ink: var(--sp-brand-ink);
+	--color-brand-tint: var(--sp-brand-tint);
+	--color-bg: var(--sp-bg);
+	--color-surface: var(--sp-surface);
+	--color-ink: var(--sp-ink);
+	--color-ink-muted: var(--sp-ink-muted);
+	--color-line: var(--sp-line);
+	--color-pos: var(--sp-pos);
+	--color-pos-tint: var(--sp-pos-tint);
+	--color-neu: var(--sp-neu);
+	--color-neg: var(--sp-neg);
+	--color-neg-tint: var(--sp-neg-tint);
+	--color-nodata: var(--sp-nodata);
+
+	--shadow-soft: var(--sp-shadow-soft);
+	--shadow-neumorph: var(--sp-neumorph);
+	--shadow-neumorph-brand: var(--sp-neumorph-brand);
+
+	--radius-card: 24px;
+}
+
+@layer base {
+	body {
+		@apply bg-bg font-sans text-ink antialiased;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--sp-brand);
+		outline-offset: 2px;
+	}
+
+	html {
+		scroll-behavior: smooth;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		html {
+			scroll-behavior: auto;
+		}
+		*,
+		*::before,
+		*::after {
+			transition-duration: 0.01ms !important;
+			animation-duration: 0.01ms !important;
+		}
+	}
+}
+
+@utility container-page {
+	width: 100%;
+	max-width: 1152px;
+	margin-inline: auto;
+	padding-inline: 1.25rem;
+}

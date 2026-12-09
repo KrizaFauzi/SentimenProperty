@@ -9,6 +9,9 @@ import (
 	"time"
 )
 
+// DefaultAddr adalah alamat listen backend jika BACKEND_ADDR kosong.
+const DefaultAddr = ":8080"
+
 // Config adalah seluruh konfigurasi runtime backend.
 type Config struct {
 	Addr           string
@@ -36,7 +39,7 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
-		Addr:           withDefault("BACKEND_ADDR", ":8080"),
+		Addr:           withDefault("BACKEND_ADDR", DefaultAddr),
 		DatabaseURL:    required("DATABASE_URL"),
 		RedisURL:       required("REDIS_URL"),
 		S3Endpoint:     required("S3_ENDPOINT"),
