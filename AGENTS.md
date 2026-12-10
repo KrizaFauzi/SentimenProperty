@@ -81,3 +81,7 @@ Struktur `frontend/src/lib/`:
 - `docs/superpowers/plans/2026-12-09-landing-page.md` masih menyebut peta SVG dan `static/img/`.
 - Logo masih PNG; ganti ke SVG (`src/lib/assets/logo.svg`) jika tersedia.
 - Belum ada: auth, rate limiting, tabel domain, dashboard, CI/CD (lihat `architecture.md` §8–9).
+
+# Strict Rules
+- Jangan pernah menjalankan git apapun.
+- Kebutuhan branch langsung saja ke main, karena sudah kupikirkan.
