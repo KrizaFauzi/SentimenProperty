@@ -44,6 +44,7 @@
 			{@render title('map', 'Peta Daerah', 'Warna tiap daerah menunjukkan kecenderungan sentimennya.', true)}
 			<RegionMap
 				regions={featureMapRegions}
+				reveal
 				label="Contoh peta sentimen: beberapa daerah positif, beberapa negatif, dua data kurang"
 				class="my-auto py-6"
 			/>

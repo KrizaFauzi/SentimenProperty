@@ -7,7 +7,7 @@
 ## 1. Ringkasan
 
 Aplikasi ini menganalisis sentimen publik terhadap properti dan memetakannya per
-daerah (kabupaten/kota). Tujuannya membantu perusahaan properti memutuskan
+daerah. Tujuannya membantu perusahaan properti memutuskan
 langkah di tiap daerah.
 
 **Status (2026-12-08): baru kerangka teknis.** Semua layanan sudah berjalan dan
@@ -41,7 +41,7 @@ Ada tujuh layanan, masing-masing satu container:
 
 | Layanan | Tanggung jawab | Teknologi |
 |---|---|---|
-| `frontend` | Antarmuka pengguna: peta, grafik, formulir | SvelteKit (SPA), Tailwind v4, Leaflet + Geoman, Chart.js + wordcloud; disajikan nginx |
+| `frontend` | Antarmuka pengguna: peta, grafik, formulir | SvelteKit (SPA), Tailwind v4, Leaflet + Geoman, Chart.js + wordcloud, Motion (semua animasi); disajikan nginx |
 | `backend` | **Satu-satunya API publik.** Validasi, orkestrasi, akses data | Go (`net/http`), pgx, goose, go-redis, aws-sdk-go-v2 |
 | `ml-api` | Permintaan ML yang cepat (detik), mis. prediksi/pratinjau | Python, FastAPI, scikit-learn, pandas |
 | `ml-worker` | Pekerjaan ML yang lama (menit+), mis. training | Python, konsumen Redis Streams |
@@ -196,14 +196,14 @@ Ada dua mode:
 
 | Mode | Perintah | Kapan dipakai |
 |---|---|---|
-| Full stack | `make up` / `make down` / `make logs [S="backend ml-worker"]` → http://localhost:3000 | Mencoba sistem utuh seperti production |
-| Dev harian | `make dev-infra`, lalu `make dev-be`, `make dev-ml-api`, `make dev-ml-worker`, `make dev-fe` (masing-masing di terminal sendiri) → http://localhost:5173 | Mengembangkan dengan hot reload |
+| Full stack | `make up` / `make down` / `make restart [S="backend"]` / `make logs [S="backend ml-worker"]` → http://localhost:3000 | Mencoba sistem utuh seperti production |
+| Dev harian | `make dev` (semua sekaligus, satu terminal, Ctrl-C untuk berhenti) → http://localhost:5173. Atau satu per satu: `make dev-infra`, lalu `make dev-be` / `dev-ml-api` / `dev-ml-worker` / `dev-fe` | Mengembangkan dengan hot reload |
 
 **Apa yang berjalan di mana:**
 
 | Di Docker | Native di host |
 |---|---|
-| Semua layanan `make up`, infra (`make dev-infra`), `make dev-ml-api` (`--reload`), `make dev-ml-worker`, `make lint`, `make test` | `make dev-be` (Go + air), `make dev-fe` (bun + Vite) |
+| Semua layanan `make up`, infra (`make dev-infra`), `make dev-ml-api` (`--reload`), `make dev-ml-worker` (`watchfiles`), `make lint`, `make test` | `make dev-be` (Go + air), `make dev-fe` (bun + Vite) |
 
 - **Python tidak dijalankan di host.** Jangan pakai `uv run` atau `.venv` lokal; semua
   perintah ML lewat container `ml-api-dev`, `ml-worker-dev`, atau `ml-tools`.
@@ -212,8 +212,10 @@ Ada dua mode:
 - Source di-mount **read-only** ke container dev/tools, jadi container tidak menulis
   file (cache, `__pycache__`, `.svelte-kit`) ke repo.
 - `make dev-ml-api` memakai port 8000 yang sama dengan `ml-api`: jangan dijalankan
-  bersamaan dengan `make up`. `make dev-ml-worker` tidak hot reload; jalankan ulang
-  setelah mengubah kode.
+  bersamaan dengan `make up` (`make dev` menolak jalan bila stack `make up` aktif).
+  `make dev-ml-worker` menjalankan ulang worker otomatis saat file `.py` di `ml/src` berubah.
+- `make dev` (`scripts/dev.sh`) memberi label berwarna per proses. Bila satu proses berhenti,
+  yang lain ikut dihentikan. Infra tetap jalan setelah Ctrl-C; hentikan dengan `make down`.
 - `make down` menghentikan semua container, termasuk profil dev/tools.
 
 Persiapan sekali saja: `cp .env.example .env`. Di mode native hostname-nya

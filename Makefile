@@ -4,7 +4,7 @@
 # `make` tanpa argumen menampilkan bantuan. Teks bantuan diambil dari komentar
 # `## …` di baris target, dan `##@ …` untuk judul grup: tambahkan keduanya untuk target baru.
 .DEFAULT_GOAL := help
-.PHONY: help up down logs dev-infra dev-be dev-ml-api dev-ml-worker dev-fe lint test
+.PHONY: help up down restart logs dev dev-infra dev-be dev-ml-api dev-ml-worker dev-fe lint test
 
 # Jalankan satu perintah di container tools (profil "tools"), lalu hapus containernya.
 TOOLS = docker compose run --rm --build --no-deps
@@ -14,7 +14,7 @@ help: ## Tampilkan daftar perintah ini
 	@awk 'BEGIN { FS = ":.*## " } \
 		/^##@ / { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } \
 		/^[a-zA-Z0-9_-]+:.*## / { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
-	@printf '\nContoh: make up · make logs S="backend ml-worker"\n'
+	@printf '\nContoh: make up · make restart S=backend · make logs S="backend ml-worker"\n'
 
 ##@ Full stack (semua di Docker, seperti production)
 
@@ -24,6 +24,9 @@ up: ## Build & jalankan 7 container → http://localhost:3000
 down: ## Hentikan semua container (termasuk dev & tools)
 	docker compose --profile '*' down
 
+restart: ## Build ulang & jalankan ulang; pilih layanan: make restart S="backend"
+	docker compose up -d --build --force-recreate --wait $(if $(S),--no-deps) $(S)
+
 logs: ## Ikuti log; pilih layanan: make logs S="backend ml-worker"
 	@if [ -z "$$(docker compose --profile '*' ps -q $(S))" ]; then \
 		echo "Tidak ada container$(if $(S), untuk '$(S)',) yang berjalan. Jalankan dulu: make up (atau make dev-infra)."; \
@@ -31,9 +34,12 @@ logs: ## Ikuti log; pilih layanan: make logs S="backend ml-worker"
 	fi
 	@docker compose --profile '*' logs -f --tail=100 $(S)
 
-##@ Dev harian (tiap perintah di terminal sendiri)
+##@ Dev harian (hot reload)
 
-dev-infra: ## Jalankan postgres, redis, seaweedfs (Docker) — jalankan ini dulu
+dev: dev-infra ## Semua sekaligus: infra + backend + ML API + worker + frontend → :5173
+	@./scripts/dev.sh
+
+dev-infra: ## Hanya postgres, redis, seaweedfs (Docker); dev-* di bawah butuh ini
 	docker compose up -d --wait postgres redis seaweedfs
 
 dev-be: ## Backend Go + hot reload (native, butuh Go & .env) → :8080
@@ -42,7 +48,7 @@ dev-be: ## Backend Go + hot reload (native, butuh Go & .env) → :8080
 dev-ml-api: ## ML API + --reload (Docker) → :8000. Jangan bersamaan dengan make up
 	docker compose up --build --no-deps ml-api-dev
 
-dev-ml-worker: ## Worker antrean ML (Docker). Jalankan ulang setelah ubah kode
+dev-ml-worker: ## Worker antrean ML + auto-restart saat kode berubah (Docker)
 	docker compose up --build --no-deps ml-worker-dev
 
 dev-fe: ## Frontend Vite (native, butuh bun) → :5173, proxy /api → :8080

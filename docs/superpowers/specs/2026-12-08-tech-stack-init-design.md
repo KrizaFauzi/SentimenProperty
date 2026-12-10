@@ -5,7 +5,7 @@ Tanggal: 2026-12-08
 ## Maksud
 
 Aplikasi analisis sentimen untuk perusahaan properti: memetakan sentimen
-publik per daerah (kabupaten/kota) agar perusahaan bisa mengelola properti
+publik per daerah agar perusahaan bisa mengelola properti
 di daerah tersebut. Mockup UI ada di `UI/` (Ringkasan, Peta Daerah,
 Training, Model & Dataset, Landing; terang & gelap).
 

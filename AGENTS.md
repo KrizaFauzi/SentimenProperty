@@ -1,14 +1,14 @@
 # AGENTS.md — Sentimen Properti
 
-Analisis sentimen properti per daerah (kabupaten/kota). Detail arsitektur, kontrak
+Analisis sentimen properti per daerah. Detail arsitektur, kontrak
 API/antrean, port, dan cara menjalankan ada di **[`architecture.md`](architecture.md)**:
 baca itu dulu, jangan salin isinya ke sini. File ini hanya ringkasan kerja dan state terkini.
 
 ## Ringkas
 
 - Go (`backend/`) satu-satunya pintu masuk dari browser; ML di Python (`ml/`), antrean Redis.
-- Jalankan: `make up` (full stack → :3000) atau `make dev-infra` + `make dev-fe` / `make dev-be` /
-  `make dev-ml-api` / `make dev-ml-worker` (dev → :5173). Cek: `make lint`, `make test`.
+- Jalankan: `make dev` (semua dev + hot reload, satu terminal → :5173) atau `make up` (full stack
+  seperti production → :3000, perubahan kode butuh `make restart`). Cek: `make lint`, `make test`.
 - Python tidak dijalankan di host; selalu lewat container (lihat `architecture.md` §7).
 - Frontend: `cd frontend && bun run check && bun run test && bun run build`.
 
@@ -25,7 +25,7 @@ Struktur `frontend/src/lib/`:
 - `features/<fitur>/` komponen per fitur; dashboard nanti di `features/dashboard/`.
 - `map/leaflet.ts` pemuat Leaflet + Geoman bersama dan tipe `MapRegion`.
 - `api.ts`, `sentiment.ts`, `theme.ts`, `links.ts`: logika murni, ada unit test.
-- `assets/` gambar yang di-import (favicon, logo, foto hero).
+- `assets/` gambar yang di-import (logo, favicon = gelembung chat dipotong dari logo 64×64, foto hero).
 
 ## Konvensi frontend
 
@@ -39,6 +39,8 @@ Struktur `frontend/src/lib/`:
   Daerah diwarnai lewat kelas CSS `sp-pos|neu|neg|nodata`, bukan opsi warna Leaflet, agar ikut tema.
   Zoom selalu bulat (zoom pecahan memunculkan garis antar-tile).
 - Aturan sentimen (skor, ambang ±0,1, minimal 30 teks) hanya di `sentiment.ts`.
+- **Animasi:** semua animasi frontend memakai [Motion](https://motion.dev) (paket `motion`),
+  bukan library animasi lain.
 
 ## Perubahan 2026-12-09 (belum di-commit)
 
@@ -49,10 +51,24 @@ Struktur `frontend/src/lib/`:
    dipakai di carousel `RegionPreview` (fokus + `flyToBounds` ke daerah terpilih) dan kartu
    "Peta Daerah" di `FeatureTools` (8 daerah se-Jawa). Scroll-zoom dan keyboard peta dimatikan
    supaya halaman tetap bisa di-scroll dan panah tetap milik carousel.
-3. **Batas wilayah asli** di `features/landing/boundaries.json` (8 kab/kota, 27 KB): BPS 2020 via
+3. **Batas wilayah asli** di `features/landing/boundaries.json` (8 daerah, 27 KB): BPS 2020 via
    geoBoundaries, lisensi CC BY 3.0 IGO, atribusi wajib tampil di peta. Diekstrak dari
    `gbOpen/IDN/ADM2` versi simplified. Jangan pakai GADM (lisensi non-komersial).
    `sample-data.ts` merujuk batas lewat `id` daerah.
+4. **Motion + coverflow di section preview.** `RegionPreview` memakai `animate` dari `motion`:
+   kartu aktif di tengah, tetangga miring 3D di kiri/kanan (posisi di `features/landing/coverflow.ts`).
+   Tiap kartu punya peta Leaflet sendiri dengan `RegionMap locked`: terkunci di daerahnya seperti
+   gambar (tanpa geser/zoom/toolbar Geoman). Kartu samping bisa diklik; `prefers-reduced-motion` =
+   tanpa animasi. Geoman hanya ada di peta kartu "Peta Daerah".
+5. **Efek scroll** (Motion `inView`/`scroll`, hitungan murni di `features/landing/scroll-effects.ts`):
+   peta kartu "Peta Daerah" (`RegionMap reveal`) mulai abu-abu lalu terisi warna barat → timur saat
+   terlihat. Section "Cara kerja" **ditahan (sticky)** bila seluruh isinya (judul, garis, kartu langkah,
+   kartu hasil, CTA) muat di tinggi layar (diukur, bukan dari lebar layar): mulai dengan kartu 1, lalu
+   tiap ~40% tinggi layar scroll memunculkan kartu 2–4, kartu hasil + animasi token, lalu CTA; semua
+   terikat posisi scroll (timeline Motion + `stepSegments`). Kotak sticky setinggi isinya dengan `top`
+   dihitung agar di tengah layar, jadi tidak ada ruang kosong saat lepas. Bila tidak muat (mis. HP),
+   kartu langkah muncul sepanjang scroll biasa dan token beranimasi sekali saat terlihat.
+   `prefers-reduced-motion` = tanpa tahan, langsung keadaan akhir.
 
 ## Catatan & pekerjaan terbuka
 

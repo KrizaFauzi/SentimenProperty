@@ -54,12 +54,12 @@ services:
       - "127.0.0.1:${ML_API_HOST_PORT:-8000}:8000"
     healthcheck: *ml-api-health
 
-  # make dev-ml-worker. Tidak ada hot reload: restart (Ctrl-C, jalankan lagi) setelah ubah kode.
+  # make dev-ml-worker: watchfiles menjalankan ulang worker saat file .py di src berubah.
   ml-worker-dev:
     <<: *ml-dev
     profiles: [dev]
     restart: "no"
-    command: ["python", "-m", "ml.worker"]
+    command: ["watchfiles", "--filter", "python", "python -m ml.worker", "/app/src"]
 
   # make lint / make test.
   ml-tools:

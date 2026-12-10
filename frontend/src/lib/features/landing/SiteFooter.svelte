@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { dashboardLinks, helpLinks, legalLinks } from '#lib/links.js';
 	import Logo from '#lib/ui/Logo.svelte';
-	import SentimentChip from '#lib/ui/SentimentChip.svelte';
 
 	const card = 'rounded-card border border-line bg-surface p-6';
 	const heading = 'text-[10px] font-semibold tracking-[0.16em] text-ink-muted uppercase';
@@ -15,9 +14,6 @@
 				Membaca perkiraan sentimen daerah dari teks berbahasa Indonesia, untuk keputusan properti
 				dan tanah.
 			</p>
-			<div class="mt-3 flex flex-wrap gap-2">
-				<SentimentChip kind="neg" /><SentimentChip kind="neu" /><SentimentChip kind="pos" />
-			</div>
 		</div>
 		<nav aria-labelledby="footer-menu" class="{card} md:col-span-3">
 			<h2 id="footer-menu" class={heading}>Menu</h2>

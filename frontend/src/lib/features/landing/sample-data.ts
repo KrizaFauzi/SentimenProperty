@@ -2,7 +2,7 @@
 // ditampilkan dengan label "Data hanyalah contoh".
 import type { MapRegion, MultiPolygonCoords } from '#lib/map/leaflet.js';
 import { classify, type Counts, type Sentiment } from '#lib/sentiment.js';
-// Batas kabupaten/kota: BPS via geoBoundaries (CC BY 3.0 IGO), sudah disederhanakan.
+// Batas daerah: BPS via geoBoundaries (CC BY 3.0 IGO), sudah disederhanakan.
 import boundaries from './boundaries.json';
 
 const shapeOf = new Map(
