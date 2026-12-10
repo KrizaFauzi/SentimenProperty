@@ -45,6 +45,7 @@ Thumbs.db
 # local tooling
 .superpowers/
 .claude/settings.local.json
+.md.*
 
 # docs
 docs/
